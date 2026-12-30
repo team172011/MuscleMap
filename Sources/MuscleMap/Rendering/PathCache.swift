@@ -20,13 +20,20 @@ final class PathCache: Sendable {
 
     private struct SizedKey: Hashable {
         let svgPath: String
+        let growth: CGFloat
         let scale: CGFloat
         let offsetX: CGFloat
         let offsetY: CGFloat
     }
 
+    private struct GrownKey: Hashable {
+        let svgPath: String
+        let growth: CGFloat
+    }
+
     private struct State {
         var unit: [String: Path] = [:]
+        var grown: [GrownKey: Path] = [:]
         var sized: [SizedKey: Path] = [:]
     }
 
@@ -49,19 +56,21 @@ final class PathCache: Sendable {
         state.withLock { $0.unit.count }
     }
 
+    /// - Parameter growth: How far the path is widened on all sides, in artwork units.
     func path(
         for svgPath: String,
+        growth: CGFloat = 0,
         scale: CGFloat,
         offsetX: CGFloat,
         offsetY: CGFloat
     ) -> Path {
-        let key = SizedKey(svgPath: svgPath, scale: scale, offsetX: offsetX, offsetY: offsetY)
+        let key = SizedKey(svgPath: svgPath, growth: growth, scale: scale, offsetX: offsetX, offsetY: offsetY)
         if let cached = state.withLock({ $0.sized[key] }) {
             return cached
         }
 
         let transform = CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: offsetX, ty: offsetY)
-        let built = unitPath(for: svgPath).applying(transform)
+        let built = (growth > 0 ? grownPath(for: svgPath, growth: growth) : unitPath(for: svgPath)).applying(transform)
 
         let limit = maxEntries
         state.withLock { state in
@@ -82,6 +91,19 @@ final class PathCache: Sendable {
 
     func invalidate() {
         state.withLock { $0 = State() }
+    }
+
+    /// Merging the path with its outline is too slow for every draw.
+    private func grownPath(for svgPath: String, growth: CGFloat) -> Path {
+        let key = GrownKey(svgPath: svgPath, growth: growth)
+        if let cached = state.withLock({ $0.grown[key] }) {
+            return cached
+        }
+        let part = unitPath(for: svgPath)
+        let outline = part.strokedPath(StrokeStyle(lineWidth: 2 * growth, lineCap: .round, lineJoin: .round))
+        let built = Path(part.cgPath.union(outline.cgPath))
+        state.withLock { $0.grown[key] = built }
+        return built
     }
 
     private func unitPath(for svgPath: String) -> Path {

@@ -89,7 +89,12 @@ struct BodyRenderer {
         let offsetX = (size.width - viewBox.size.width * scale) / 2 - viewBox.origin.x * scale
         let offsetY = (size.height - viewBox.size.height * scale) / 2 - viewBox.origin.y * scale
 
-        let bodyParts = BodyPathProvider.paths(gender: gender, side: side)
+        var bodyParts = BodyPathProvider.paths(gender: gender, side: side)
+        let isHead: (BodyPartPathData) -> Bool = { $0.slug == .head || $0.slug == .hair }
+        if style.partGrowth > 0 {
+            // Head and hair stay as they are and lie on top, so that no neighbor cuts into them.
+            bodyParts = bodyParts.filter { !isHead($0) } + bodyParts.filter(isHead)
+        }
         let hasShadow = style.shadowRadius > 0
 
         for bodyPart in bodyParts {
@@ -123,12 +128,23 @@ struct BodyRenderer {
                 bodyPart.right.map { ($0, .right) }
 
             for (pathString, _) in allPaths {
-                let path = pathCache.path(
+                var path = pathCache.path(
                     for: pathString,
                     scale: scale,
                     offsetX: offsetX,
                     offsetY: offsetY
                 )
+                // Fingers would grow together.
+                let growth = isHead(bodyPart) ? 0 : bodyPart.slug == .hands ? style.partGrowth / 3 : style.partGrowth
+                if growth > 0 {
+                    // Each part cuts its gap into the ones below, so it is equally wide everywhere.
+                    let cut = StrokeStyle(lineWidth: 2 * (growth + style.partGap) * scale, lineCap: .round, lineJoin: .round)
+                    var eraser = context
+                    eraser.blendMode = .destinationOut
+                    eraser.fill(path, with: .color(.black))
+                    eraser.stroke(path, with: .color(.black), style: cut)
+                    path = pathCache.path(for: pathString, growth: growth, scale: scale, offsetX: offsetX, offsetY: offsetY)
+                }
 
                 let boundingRect = path.boundingRect
                 let shading = fill.shading(in: boundingRect)

@@ -22,6 +22,11 @@ public struct BodyViewStyle: Sendable {
     public var shadowColor: Color
     public var shadowRadius: CGFloat
     public var shadowOffset: CGSize
+    /// How far every part grows into the gaps around it, in artwork units (a body is about 1300 high).
+    /// 0 draws the parts as they are.
+    public var partGrowth: CGFloat
+    /// Width of the gap that stays between two parts that have grown together, in artwork units.
+    public var partGap: CGFloat
 
     public init(
         defaultFillColor: Color = .mmDefaultFill,
@@ -34,7 +39,9 @@ public struct BodyViewStyle: Sendable {
         hairColor: Color = Color(white: 0.25),
         shadowColor: Color = .clear,
         shadowRadius: CGFloat = 0,
-        shadowOffset: CGSize = .zero
+        shadowOffset: CGSize = .zero,
+        partGrowth: CGFloat = 0,
+        partGap: CGFloat = 3
     ) {
         self.defaultFillColor = defaultFillColor
         self.strokeColor = strokeColor
@@ -47,6 +54,8 @@ public struct BodyViewStyle: Sendable {
         self.shadowColor = shadowColor
         self.shadowRadius = shadowRadius
         self.shadowOffset = shadowOffset
+        self.partGrowth = partGrowth
+        self.partGap = partGap
     }
 }
 

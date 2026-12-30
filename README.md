@@ -296,7 +296,9 @@ let style = BodyViewStyle(
     hairColor: .black,
     shadowColor: .blue.opacity(0.5),
     shadowRadius: 6,
-    shadowOffset: CGSize(width: 0, height: 2)
+    shadowOffset: CGSize(width: 0, height: 2),
+    partGrowth: 6,   // parts grow into the gaps around them ...
+    partGap: 2       // ... until only this much is left (artwork units)
 )
 ```
 
